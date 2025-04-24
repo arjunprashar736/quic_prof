@@ -1,95 +1,59 @@
-![quiche](quiche.svg)
+ngtcp2
+======
+
+## Building with wolfSSL
+
+```shell
+$ git clone --depth 1 -b v5.7.6-stable https://github.com/wolfSSL/wolfssl
+$ cd wolfssl
+$ autoreconf -i
+$ # For wolfSSL < v5.6.6, append --enable-quic.
+$ ./configure --prefix=$PWD/build \
+--enable-all --enable-aesni --enable-harden --enable-keylog-export \
+--disable-ech
+$ make -j$(nproc)
+$ make install
+$ cd ..
+
+$ git clone --recursive https://github.com/ngtcp2/nghttp3
+$ cd nghttp3
+$ autoreconf -i
+$ ./configure --prefix=$PWD/build --enable-lib-only
+$ make -j$(nproc) check
+$ make install
+$ cd ..
+
+$ git clone --recursive https://github.com/ngtcp2/ngtcp2
+$ cd ngtcp2
+$ autoreconf -i
+$ # For Mac users who have installed libev with MacPorts, append
+$ # LIBEV_CFLAGS="-I/opt/local/include" LIBEV_LIBS="-L/opt/local/lib -lev"
+$ ./configure PKG_CONFIG_PATH=$PWD/../wolfssl/build/lib/pkgconfig:$PWD/../nghttp3/build/lib/pkgconfig \
+--with-wolfssl
+$ make -j$(nproc) check
 
 
+Setting up Server
+-------------
 
-### curl
+use command 
 
-quiche can be [integrated into curl][curl-http3] to provide support for HTTP/3.
-[curl-http3]: https://github.com/curl/curl/blob/master/docs/HTTP3.md#quiche-version
-
-Getting Started
----------------
-
-
-### HTTP/3
-
-The quiche [HTTP/3 module] provides a high level API for sending and
-receiving HTTP requests and responses on top of the QUIC transport protocol.
-
-Building quiche from C/C++
--------------------------
-
-
-When running ``cargo build``, a static library called ``libquiche.a`` will be
-built automatically alongside the Rust one. This is fully stand-alone and can
-be linked directly into C/C++ applications.
-
-Building
---------
-
-quiche requires Rust 1.81 or later to build. The latest stable Rust release can
-be installed using [rustup](https://rustup.rs/).
-
-Once the Rust build environment is setup, the quiche source code can be fetched
-using git:
-
-```bash
- $ git clone --recursive https://github.com/cloudflare/quiche
-```
-
-and then built using cargo:
-
-```bash
- $ cargo build --examples
-```
-
-cargo can also be used to run the testsuite:
+Server
 
 ```bash
- $ cargo test
+./wsslserver -d /mnt/myssd/ngtcp2/www --htdocs
+/mnt/myssd/ngtcp2/www 0.0.0.0 4433
+/mnt/myssd/ngtcp2/wolfssl/certs/server-key.pem
+/mnt/myssd/ngtcp2/wolfssl/certs/server-cert.pem
 ```
 
-Note that [BoringSSL], which is used to implement QUIC's cryptographic handshake
-based on TLS, needs to be built and linked to quiche. This is done automatically
-when building quiche using cargo, but requires the `cmake` command to be
-available during the build process.
-
+Client
+~~~~~~
 
 ```bash
- $ QUICHE_BSSL_PATH="/path/to/boringssl" cargo build --examples
+./wsslclient 127.0.0.1 4433 https://localhost:4433/100MBfile.bin
+--key=/mnt/myssd/ngtcp2/
+wolfssl/certs/client-key.pem
+--cert=/mnt/myssd/ngtcp2/
+wolfssl/certs/client-cert.pem --download=downloaded_file.bin
 ```
-
-Alternatively you can use [OpenSSL/quictls]. To enable quiche to use this vendor
-the ``openssl`` feature can be added to the ``--feature`` list. Be aware that
-``0-RTT`` is not supported if this vendor is used.
-
-[BoringSSL]: https://boringssl.googlesource.com/boringssl/
-
-[OpenSSL/quictls]: https://github.com/quictls/openssl
-
-# Quiche HTTP/3 Server
-
-This server is built using [Cloudflare's quiche](https://github.com/cloudflare/quiche), a Rust implementation of the QUIC transport protocol and HTTP/3.
-
-## 🛠 Build Instructions
-
-Make sure you have Rust installed. Then, clone the repository and build the server:
-
-```bash
-RUST_LOG=debug ./quiche-server --cert
-~/quiche/tools/testserver/cert.pem
---key ~/quiche/tools/testserver/key.pem
---listen 0.0.0.0:4433
---root ~/quiche/tools/testserver/
-```
-
- Running Client
-Use the command to fetch a file from a running HTTP/3 server:
-
-```bash
-./quiche-client --no-verify
-https://127.0.0.1:4433/
-100MBfile.bin > quiche_downloaded.bin
-```
-
-
